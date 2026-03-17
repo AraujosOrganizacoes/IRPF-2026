@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Preview de PDF - IRPF 2026</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.4.120/pdf.min.js"></script>
+    <style>
+        :root {
+            --primary: #bda140;
+            --dark: #000537;
+            --light: #e8e8e4;
+            --white: #ffffff;
+            --gray: #ccc;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--light);
+            color: var(--dark);
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        /* Header Responsivo */
+        header {
+            background-color: var(--dark);
+            color: var(--primary);
+            width: 100%;
+            padding: 1.5rem 0;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        header img {
+            max-width: 280px; /* Tamanho máximo da logo */
+            width: 70%;       /* Responsividade em telas pequenas */
+            height: auto;     /* Mantém proporção */
+            display: block;
+        }
+
+        header h1 {
+            margin: 0;
+            font-size: 1.4rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .container {
+            width: 95%;
+            max-width: 900px;
+            margin: 20px auto;
+            background: var(--white);
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+            text-align: center;
+        }
+
+        /* Controles do PDF */
+        .controls {
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 15px;
+            align-items: center;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: var(--dark);
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s, opacity 0.3s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+            transform: translateY(-1px);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background-color: var(--gray);
+            cursor: not-allowed;
+        }
+
+        .download-btn {
+            background-color: var(--dark);
+            color: var(--primary);
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            font-weight: bold;
+            display: inline-block;
+            transition: background 0.3s;
+        }
+
+        .download-btn:hover {
+            filter: brightness(1.2);
+        }
+
+        /* Área do PDF */
+        #pdf-render {
+            width: 100%; /* Ocupa toda a largura do container */
+            height: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        #page-info {
+            font-weight: bold;
+            min-width: 120px;
+        }
+
+        /* Ajustes para Celular */
+        @media (max-width: 600px) {
+            header h1 {
+                font-size: 1.1rem;
+            }
+            
+            .controls {
+                flex-direction: column;
+                gap: 10px;
+            }
+            
+            button, .download-btn {
+                width: 100%;
+                box-sizing: border-box;
+            }
+
+            .container {
+                width: 100%;
+                border-radius: 0;
+                padding: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    <img src="./assinatura branca.png" alt="Araújos Org. Logo">
+    <h1>IRPF - 2026 (ENTENDA)</h1>
+</header>
+
+<div class="container">
+    <div class="controls">
+        <button id="prev-page">Anterior</button>
+        <span id="page-info">Página <span id="page-num"></span> de <span id="page-count"></span></span>
+        <button id="next-page">Próxima</button>
+        <a id="download-link" href="#" download="Guia_IRPF_2026.pdf" class="download-btn">Baixar PDF</a>
+    </div>
+
+    <canvas id="pdf-render"></canvas>
+</div>
+
+<script>
+    // Configurações do PDF
+    const url = './PDF GUIA - ARAÚJOS ORG.pdf';
+    document.getElementById('download-link').href = url;
+
+    let pdfDoc = null,
+        pageNum = 1,
+        pageIsRendering = false,
+        pageNumIsPending = null;
+
+    // O scale 2.0 melhora a nitidez em telas de alta resolução
+    const scale = 2.0,
+          canvas = document.querySelector('#pdf-render'),
+          ctx = canvas.getContext('2d');
+
+    const renderPage = num => {
+        pageIsRendering = true;
+
+        pdfDoc.getPage(num).then(page => {
+            const viewport = page.getViewport({ scale });
+            canvas.height = viewport.height;
+            canvas.width = viewport.width;
+
+            const renderCtx = {
+                canvasContext: ctx,
+                viewport: viewport
+            };
+
+            page.render(renderCtx).promise.then(() => {
+                pageIsRendering = false;
+
+                if (pageNumIsPending !== null) {
+                    renderPage(pageNumIsPending);
+                    pageNumIsPending = null;
+                }
+            });
+
+            document.querySelector('#page-num').textContent = num;
+        });
+    };
+
+    const queueRenderPage = num => {
+        if (pageIsRendering) {
+            pageNumIsPending = num;
+        } else {
+            renderPage(num);
+        }
+    };
+
+    const showPrevPage = () => {
+        if (pageNum <= 1) return;
+        pageNum--;
+        queueRenderPage(pageNum);
+    };
+
+    const showNextPage = () => {
+        if (pageNum >= pdfDoc.numPages) return;
+        pageNum++;
+        queueRenderPage(pageNum);
+    };
+
+    // Inicialização
+    pdfjsLib.getDocument(url).promise.then(pdfDoc_ => {
+        pdfDoc = pdfDoc_;
+        document.querySelector('#page-count').textContent = pdfDoc.numPages;
+        renderPage(pageNum);
+    }).catch(err => {
+        console.error("Erro ao carregar o PDF: ", err);
+        alert("Não foi possível carregar o PDF. Verifique se o arquivo está na pasta correta.");
+    });
+
+    // Eventos
+    document.querySelector('#prev-page').addEventListener('click', showPrevPage);
+    document.querySelector('#next-page').addEventListener('click', showNextPage);
+</script>
+
+</body>
+</html>
